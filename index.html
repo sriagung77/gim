@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balap Sinonim SMP - Multiplayer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome untuk Ikon Mobil -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Poppins', sans-serif; overflow: hidden; background-color: #f0f4f8; }
+        
+        /* Animasi Mobil */
+        .car-icon { transition: left 0.5s linear; }
+        
+        /* Keyboard Styles */
+        .key-btn {
+            transition: all 0.1s;
+            touch-action: manipulation;
+        }
+        .key-btn:active { transform: scale(0.95); }
+        .key-used { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+        .key-correct { background-color: #4ade80 !important; color: white !important; border-color: #22c55e !important; }
+        .key-wrong { background-color: #f87171 !important; color: white !important; border-color: #ef4444 !important; }
+
+        /* Track Styles */
+        .track-bg {
+            background-image: repeating-linear-gradient(90deg, #374151 0px, #374151 20px, #4b5563 20px, #4b5563 40px);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .finish-line {
+            background-image: repeating-linear-gradient(45deg, #000 0px, #000 10px, #fff 10px, #fff 20px);
+        }
+
+        /* Modal Overlay */
+        .modal { background-color: rgba(0,0,0,0.85); }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col text-slate-800">
+
+    <!-- SETUP SCREEN (Overlay) -->
+    <div id="setup-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900 bg-opacity-95 text-white">
+        <div class="bg-white text-slate-800 p-8 rounded-2xl shadow-2xl w-full max-w-2xl border-4 border-blue-500">
+            <h1 class="text-3xl font-bold text-center mb-2 text-blue-600">🏁 Balap Sinonim SMP</h1>
+            <p class="text-center text-gray-500 mb-6">Jawab sinonim dengan benar untuk mempercepat mobilmu!</p>
+            
+            <div class="grid grid-cols-2 gap-6">
+                <!-- Player 1 Input -->
+                <div class="bg-red-50 p-4 rounded-xl border border-red-200">
+                    <h3 class="font-bold text-red-600 mb-2"><i class="fas fa-user mb-1"></i> Pemain 1 (Mobil Merah)</h3>
+                    <input type="text" id="p1-name" placeholder="Nama Pemain 1" class="w-full p-2 mb-2 border rounded focus:outline-none focus:ring-2 focus:ring-red-400" oninput="checkForm()">
+                </div>
+
+                <!-- Player 2 Input -->
+                <div class="bg-blue-50 p-4 rounded-xl border border-blue-200">
+                    <h3 class="font-bold text-blue-600 mb-2"><i class="fas fa-user mb-1"></i> Pemain 2 (Mobil Biru)</h3>
+                    <input type="text" id="p2-name" placeholder="Nama Pemain 2" class="w-full p-2 mb-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-400" oninput="checkForm()">
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <label class="block font-semibold mb-1">Asal Sekolah</label>
+                <input type="text" id="school-name" placeholder="Contoh: SMP Negeri 1 Jakarta" class="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400" oninput="checkForm()">
+            </div>
+
+            <button id="start-btn" onclick="startGame()" disabled class="w-full mt-6 bg-gray-400 text-white font-bold py-4 rounded-xl transition shadow-lg text-xl uppercase tracking-wider cursor-not-allowed">
+                Mulai Balapan
+            </button>
+        </div>
+    </div>
+
+    <!-- GAME AREA -->
+    
+    <!-- 1. Track Section (Top 25%) -->
+    <div class="h-1/4 w-full bg-slate-800 relative flex flex-col justify-center border-b-4 border-slate-900 p-2 shadow-lg z-10">
+        
+        <!-- Timer Display -->
+        <div class="absolute top-2 left-1/2 transform -translate-x-1/2 bg-black text-yellow-400 px-4 py-1 rounded-full font-mono text-xl border-2 border-yellow-600 shadow-lg z-20">
+            <i class="fas fa-stopwatch mr-2"></i><span id="game-timer">10:00</span>
+        </div>
+
+        <!-- Player 1 Track -->
+        <div class="relative w-full h-12 mb-4 bg-gray-700 rounded-full border-2 border-gray-600 track-bg flex items-center px-2">
+            <div class="absolute right-0 top-0 bottom-0 w-8 finish-line h-full z-0 rounded-r-full"></div>
+            <!-- Car P1 -->
+            <div id="p1-car" class="car-icon absolute text-4xl text-red-500 drop-shadow-lg z-10" style="left: 0%;">
+                <i class="fas fa-car-side"></i>
+                <div class="absolute -top-4 left-0 text-xs text-white bg-red-600 px-1 rounded whitespace-nowrap hidden sm:block" id="p1-car-label">P1</div>
+            </div>
+        </div>
+
+        <!-- Player 2 Track -->
+        <div class="relative w-full h-12 bg-gray-700 rounded-full border-2 border-gray-600 track-bg flex items-center px-2">
+            <div class="absolute right-0 top-0 bottom-0 w-8 finish-line h-full z-0 rounded-r-full"></div>
+            <!-- Car P2 -->
+            <div id="p2-car" class="car-icon absolute text-4xl text-blue-500 drop-shadow-lg z-10" style="left: 0%;">
+                <i class="fas fa-car-side"></i>
+                <div class="absolute -top-4 left-0 text-xs text-white bg-blue-600 px-1 rounded whitespace-nowrap hidden sm:block" id="p2-car-label">P2</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Gameplay Section (Bottom 75%) -->
+    <div class="flex-grow flex w-full overflow-hidden">
+        
+        <!-- Player 1 Panel -->
+        <div class="w-1/2 bg-red-50 border-r-2 border-gray-300 flex flex-col p-2 sm:p-4 relative">
+            <div class="flex justify-between items-center mb-2">
+                <span class="font-bold text-red-700 bg-red-200 px-3 py-1 rounded-full text-sm" id="p1-name-display">Pemain 1</span>
+                <div class="flex gap-1" id="p1-hearts">
+                    <i class="fas fa-heart text-red-500"></i>
+                    <i class="fas fa-heart text-red-500"></i>
+                    <i class="fas fa-heart text-red-500"></i>
+                </div>
+            </div>
+            
+            <!-- Question Box -->
+            <div class="bg-white rounded-xl shadow-md p-4 mb-2 flex-grow flex flex-col justify-center items-center text-center border-l-4 border-red-500">
+                <p class="text-gray-500 text-sm uppercase tracking-wide mb-1">Sinonim dari kata:</p>
+                <h2 id="p1-question" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mb-4 animate-pulse">MEMUAT...</h2>
+                
+                <!-- Answer Slots -->
+                <div id="p1-slots" class="flex flex-wrap justify-center gap-2 mb-2 min-h-[40px]">
+                    <!-- Slots generated by JS -->
+                </div>
+                <p id="p1-message" class="h-6 text-sm font-bold text-red-600"></p>
+            </div>
+
+            <!-- Keyboard -->
+            <div id="p1-keyboard" class="grid grid-cols-10 gap-1 sm:gap-2 select-none">
+                <!-- Keys generated by JS -->
+            </div>
+        </div>
+
+        <!-- Player 2 Panel -->
+        <div class="w-1/2 bg-blue-50 flex flex-col p-2 sm:p-4 relative">
+            <div class="flex justify-between items-center mb-2">
+                <span class="font-bold text-blue-700 bg-blue-200 px-3 py-1 rounded-full text-sm" id="p2-name-display">Pemain 2</span>
+                <div class="flex gap-1" id="p2-hearts">
+                    <i class="fas fa-heart text-blue-500"></i>
+                    <i class="fas fa-heart text-blue-500"></i>
+                    <i class="fas fa-heart text-blue-500"></i>
+                </div>
+            </div>
+
+            <!-- Question Box -->
+            <div class="bg-white rounded-xl shadow-md p-4 mb-2 flex-grow flex flex-col justify-center items-center text-center border-l-4 border-blue-500">
+                <p class="text-gray-500 text-sm uppercase tracking-wide mb-1">Sinonim dari kata:</p>
+                <h2 id="p2-question" class="text-2xl sm:text-3xl font-extrabold text-slate-800 mb-4 animate-pulse">MEMUAT...</h2>
+
+                <!-- Answer Slots -->
+                <div id="p2-slots" class="flex flex-wrap justify-center gap-2 mb-2 min-h-[40px]">
+                    <!-- Slots generated by JS -->
+                </div>
+                <p id="p2-message" class="h-6 text-sm font-bold text-blue-600"></p>
+            </div>
+
+            <!-- Keyboard -->
+            <div id="p2-keyboard" class="grid grid-cols-10 gap-1 sm:gap-2 select-none">
+                <!-- Keys generated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- KONFIGURASI ---
+        const GAME_DURATION_SEC = 600; // 10 Menit
+        const APPS_SCRIPT_URL = "GANTI_DENGAN_URL_APPS_SCRIPT_ANDA"; // Masukkan URL Web App Script di sini
+        
+        // --- DATABASE SOAL (50 KATA SINONIM - SMP) ---
+        const synonymDB = [
+            {q: "ACUAN", a: "RUJUKAN"}, {q: "AGUNAN", a: "JAMINAN"}, {q: "AKURAT", a: "TEPAT"}, {q: "AMBIGU", a: "GANDA"}, {q: "ANDAL", a: "TANGGUH"},
+            {q: "ANGKUH", a: "SOMBONG"}, {q: "ANULIR", a: "BATAL"}, {q: "BAKU", a: "STANDAR"}, {q: "BONAFIDE", a: "TERPERCAYA"}, {q: "CITRA", a: "GAMBARAN"},
+            {q: "DAMPAK", a: "AKIBAT"}, {q: "DAUR", a: "SIKLUS"}, {q: "DEDIKASI", a: "PENGABDIAN"}, {q: "DEFISIT", a: "KEKURANGAN"}, {q: "EFEKTIF", a: "MANJUR"},
+            {q: "EKSKLUSIF", a: "KHUSUS"}, {q: "EKSPRESI", a: "UNGKAPAN"}, {q: "ELABORASI", a: "PENJELASAN"}, {q: "EMBARGO", a: "LARANGAN"}, {q: "ESTIMASI", a: "PERKIRAAN"},
+            {q: "EVOKASI", a: "PENGGUGAH"}, {q: "FENOMENA", a: "GEJALA"}, {q: "FIKTIF", a: "KHAYALAN"}, {q: "FISKAL", a: "PAJAK"}, {q: "FRIKSI", a: "GESEKAN"},
+            {q: "GENRE", a: "ALIRAN"}, {q: "HAYATI", a: "HIDUP"}, {q: "IDENTIK", a: "SAMA"}, {q: "IMBAS", a: "EFEK"}, {q: "IMPLIKASI", a: "KETERLIBATAN"},
+            {q: "IMPULSIF", a: "SPONTAN"}, {q: "INSENTIF", a: "RANGSANGAN"}, {q: "INTERUPSI", a: "PENYELAAN"}, {q: "ITERASI", a: "PERULANGAN"}, {q: "JELATA", a: "RAKYAT"},
+            {q: "KALKULASI", a: "PERHITUNGAN"}, {q: "KAPABEL", a: "MAMPU"}, {q: "KARAKTERISTIK", a: "CIRI"}, {q: "KLASIFIKASI", a: "PENGELOMPOKAN"}, {q: "KOLABORASI", a: "KERJASAMA"},
+            {q: "KOMPLEKS", a: "RUMIT"}, {q: "KOMPREHENSIF", a: "MENYELURUH"}, {q: "KONDUIT", a: "PERILAKU"}, {q: "KONTRADIKSI", a: "PERTENTANGAN"}, {q: "KREDIBEL", a: "DAPAT DIPERCAYA"},
+            {q: "KRONOLOGI", a: "URUTAN"}, {q: "LATEN", a: "TERSEMBUNYI"}, {q: "MANUVER", a: "GERAKAN"}, {q: "MOBILITAS", a: "PERGERAKAN"}, {q: "NISBI", a: "RELATIF"}
+        ];
+
+        // --- STATE GAME ---
+        let state = {
+            isActive: false,
+            startTime: 0,
+            elapsed: 0,
+            p1: { 
+                name: "", school: "", progress: 0, currentWord: null, guessedLetters: [], lives: 3, 
+                wordsSolved: 0, status: "Playing" 
+            },
+            p2: { 
+                name: "", school: "", progress: 0, currentWord: null, guessedLetters: [], lives: 3, 
+                wordsSolved: 0, status: "Playing" 
+            }
+        };
+
+        let timerInterval;
+
+        // --- LOGIKA SETUP ---
+        function checkForm() {
+            const p1 = document.getElementById('p1-name').value;
+            const p2 = document.getElementById('p2-name').value;
+            const school = document.getElementById('school-name').value;
+            const btn = document.getElementById('start-btn');
+            
+            if(p1.trim() && p2.trim() && school.trim()) {
+                btn.disabled = false;
+                btn.classList.remove('bg-gray-400', 'cursor-not-allowed');
+                btn.classList.add('bg-green-500', 'hover:bg-green-600');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('bg-gray-400', 'cursor-not-allowed');
+                btn.classList.remove('bg-green-500', 'hover:bg-green-600');
+            }
+        }
+
+        function startGame() {
+            state.p1.name = document.getElementById('p1-name').value;
+            state.p2.name = document.getElementById('p2-name').value;
+            state.p1.school = document.getElementById('school-name').value;
+            state.p2.school = state.p1.school; // Sama sekolah
+
+            document.getElementById('p1-name-display').textContent = state.p1.name;
+            document.getElementById('p2-name-display').textContent = state.p2.name;
+            document.getElementById('p1-car-label').textContent = state.p1.name;
+            document.getElementById('p2-car-label').textContent = state.p2.name;
+
+            document.getElementById('setup-screen').classList.add('hidden');
+            
+            initKeyboards();
+            startRace();
+        }
+
+        // --- LOGIKA BALAPAN & TIMER ---
+        function startRace() {
+            state.isActive = true;
+            state.startTime = Date.now();
+            
+            // Set Soal Awal
+            setNewWord('p1');
+            setNewWord('p2');
+
+            timerInterval = setInterval(() => {
+                if(!state.isActive) return;
+
+                // Hitung waktu berjalan (1 detik nyata = 1 detik game)
+                // Tapi untuk UI bar, kita update setiap tick
+                state.elapsed += 0.1; // Update tiap 100ms
+                
+                // Update Progress Dasar (Constant Speed)
+                // Total 600 detik = 100%
+                // 0.1 detik = 100/6000 %
+                const baseSpeed = 100 / (GAME_DURATION_SEC * 10); 
+                
+                updateProgress('p1', baseSpeed);
+                updateProgress('p2', baseSpeed);
+
+                // Update UI Timer
+                const remaining = Math.max(0, GAME_DURATION_SEC - Math.floor(state.elapsed / 10));
+                const mins = Math.floor(remaining / 60).toString().padStart(2, '0');
+                const secs = (remaining % 60).toString().padStart(2, '0');
+                document.getElementById('game-timer').textContent = `${mins}:${secs}`;
+
+                // Cek Time Over
+                if (remaining <= 0) {
+                    endGame("Draw (Waktu Habis)");
+                }
+
+            }, 100);
+        }
+
+        function updateProgress(player, amount) {
+            state[player].progress += amount;
+            
+            // Clamp 0-100
+            if(state[player].progress < 0) state[player].progress = 0;
+            
+            // Menang?
+            if(state[player].progress >= 100) {
+                state[player].progress = 100;
+                updateCarUI(player);
+                endGame(player);
+                return;
+            }
+
+            updateCarUI(player);
+        }
+
+        function updateCarUI(player) {
+            const car = document.getElementById(`${player}-car`);
+            // Batasi visual agar tidak lewat garis (max 94% biar ga nabrak kanan)
+            const visualProgress = Math.min(state[player].progress, 94);
+            car.style.left = `${visualProgress}%`;
+        }
+
+        // --- LOGIKA PERMAINAN KATA ---
+        function getRandomWord() {
+            return synonymDB[Math.floor(Math.random() * synonymDB.length)];
+        }
+
+        function setNewWord(player) {
+            let newPair;
+            // Pastikan kata baru tidak sama dengan yang sekarang (sederhana)
+            do {
+                newPair = getRandomWord();
+            } while (state[player].currentWord && newPair.q === state[player].currentWord.q);
+
+            state[player].currentWord = newPair;
+            state[player].guessedLetters = [];
+            
+            // Reset spasi otomatis terbuka
+            const answer = newPair.a.toUpperCase();
+            for(let i=0; i<answer.length; i++) {
+                if(answer[i] === ' ') state[player].guessedLetters.push(' ');
+            }
+
+            state[player].lives = 3;
+            renderGameArea(player);
+        }
+
+        function renderGameArea(player) {
+            // Render Soal
+            document.getElementById(`${player}-question`).textContent = state[player].currentWord.q;
+
+            // Render Slot Jawaban
+            const slotContainer = document.getElementById(`${player}-slots`);
+            slotContainer.innerHTML = '';
+            const answer = state[player].currentWord.a.toUpperCase();
+            
+            let isComplete = true;
+
+            for (let char of answer) {
+                const span = document.createElement('span');
+                span.className = "w-8 h-10 border-b-4 border-gray-400 flex items-center justify-center text-xl font-bold mx-0.5";
+                
+                if (char === ' ') {
+                    span.className = "w-4 h-10 flex items-center justify-center";
+                    span.innerHTML = "&nbsp;";
+                } else if (state[player].guessedLetters.includes(char)) {
+                    span.textContent = char;
+                    span.classList.add(player === 'p1' ? 'text-red-600' : 'text-blue-600', 'border-gray-800');
+                } else {
+                    span.textContent = "";
+                    isComplete = false;
+                }
+                slotContainer.appendChild(span);
+            }
+
+            // Render Nyawa
+            const heartsContainer = document.getElementById(`${player}-hearts`);
+            heartsContainer.innerHTML = '';
+            for(let i=0; i<3; i++) {
+                const iHeart = document.createElement('i');
+                iHeart.className = `fas fa-heart ${i < state[player].lives ? (player === 'p1' ? 'text-red-500' : 'text-blue-500') : 'text-gray-300'}`;
+                heartsContainer.appendChild(iHeart);
+            }
+
+            // Render Keyboard Status
+            const keys = document.querySelectorAll(`#${player}-keyboard button`);
+            keys.forEach(btn => {
+                const char = btn.textContent;
+                btn.className = "key-btn h-10 w-full rounded font-bold text-sm bg-white shadow border-b-2 border-gray-200 hover:bg-gray-100"; // Reset base class
+                
+                if (state[player].guessedLetters.includes(char)) {
+                    if (answer.includes(char)) {
+                        btn.classList.add('key-correct', 'key-used');
+                    } else {
+                        btn.classList.add('key-wrong', 'key-used');
+                    }
+                }
+            });
+
+            // Cek Kemenangan Kata
+            if (isComplete) {
+                handleWordSuccess(player);
+            }
+        }
+
+        function handleInput(player, char) {
+            if (!state.isActive) return;
+            if (state[player].guessedLetters.includes(char)) return;
+
+            state[player].guessedLetters.push(char);
+            
+            const answer = state[player].currentWord.a.toUpperCase();
+            
+            if (!answer.includes(char)) {
+                // SALAH TEBAK HURUF
+                state[player].lives--;
+                playSound('wrong');
+                
+                if (state[player].lives <= 0) {
+                    handleWordFail(player);
+                } else {
+                    renderGameArea(player);
+                }
+            } else {
+                // BENAR TEBAK HURUF
+                renderGameArea(player);
+            }
+        }
+
+        function handleWordSuccess(player) {
+            state[player].wordsSolved++;
+            
+            // EFEK PERCEPATAN (HEMAT 10 DETIK)
+            // 10 detik dari 600 detik = 1.66%
+            const boost = (10 / GAME_DURATION_SEC) * 100;
+            updateProgress(player, boost);
+            
+            showMessage(player, "MANJUR! +KECEPATAN", "text-green-500");
+            
+            setTimeout(() => {
+                setNewWord(player);
+            }, 800);
+        }
+
+        function handleWordFail(player) {
+            // EFEK PERLAMBATAN (RUGI 5 DETIK)
+            // Mundur 5 detik = -0.83%
+            const penalty = (5 / GAME_DURATION_SEC) * 100 * -1;
+            updateProgress(player, penalty);
+
+            showMessage(player, "MESIN RUSAK! -WAKTU", "text-red-600");
+            
+            // Ganti kata
+            setTimeout(() => {
+                setNewWord(player);
+            }, 1000);
+        }
+
+        function showMessage(player, text, colorClass) {
+            const msgEl = document.getElementById(`${player}-message`);
+            msgEl.textContent = text;
+            msgEl.className = `h-6 text-sm font-bold animate-bounce ${colorClass}`;
+            setTimeout(() => {
+                msgEl.textContent = "";
+            }, 1500);
+        }
+
+        // --- KEYBOARD GENERATOR ---
+        function initKeyboards() {
+            const layout = "QWERTYUIOPASDFGHJKLZXCVBNM";
+            ['p1', 'p2'].forEach(player => {
+                const container = document.getElementById(`${player}-keyboard`);
+                container.innerHTML = '';
+                for (let char of layout) {
+                    const btn = document.createElement('button');
+                    btn.textContent = char;
+                    btn.className = "key-btn h-10 w-full rounded font-bold text-sm bg-white shadow border-b-2 border-gray-200 hover:bg-gray-100 text-slate-700";
+                    
+                    // Event Listener (Click)
+                    btn.onclick = () => handleInput(player, char);
+                    
+                    container.appendChild(btn);
+                }
+            });
+
+            // Keyboard Fisik Listener
+            document.addEventListener('keydown', (e) => {
+                if(!state.isActive) return;
+                const char = e.key.toUpperCase();
+                if(!/[A-Z]/.test(char) || char.length > 1) return;
+
+                // Logika sederhana: Tombol kiri keyboard untuk P1, Kanan untuk P2?
+                // Karena ini satu layar, biasanya input fisik sulit dibagi.
+                // Kita akan buat: P1 pakai A-Z, P2 harus klik mouse? 
+                // ATAU: Kita tidak pakai keyboard fisik untuk fairness kecuali ditentukan tombol spesifik.
+                // UNTUK KODE INI: Kita hanya aktifkan on-screen keyboard agar adil (mobile friendly).
+                // Jika ingin shortcut keyboard fisik untuk demo:
+                // P1: Tombol A-Z biasa. P2: Tidak bisa (conflict).
+                // Solusi: Hanya On-Screen Keyboard yang aktif.
+            });
+        }
+
+        // --- END GAME & DATA SENDING ---
+        function endGame(winnerKey) {
+            state.isActive = false;
+            clearInterval(timerInterval);
+            
+            let winnerName = "";
+            let statusP1 = "Kalah";
+            let statusP2 = "Kalah";
+
+            if (winnerKey === 'p1') {
+                winnerName = state.p1.name;
+                statusP1 = "Menang";
+            } else if (winnerKey === 'p2') {
+                winnerName = state.p2.name;
+                statusP2 = "Menang";
+            } else {
+                winnerName = "SERI";
+                statusP1 = "Seri";
+                statusP2 = "Seri";
+            }
+
+            alert(`BALAPAN SELESAI!\nPemenang: ${winnerName}`);
+
+            // Kirim Data P1
+            sendData(state.p1, statusP1, "Pemain 1");
+            // Kirim Data P2
+            sendData(state.p2, statusP2, "Pemain 2");
+
+            location.reload(); // Reset game setelah alert OK
+        }
+
+        function sendData(playerObj, status, role) {
+            const data = {
+                timestamp: new Date().toISOString(),
+                nama: playerObj.name,
+                sekolah: playerObj.school,
+                jenis_permainan: "Balap Sinonim",
+                level: "SMP",
+                status: status,
+                waktu_selesai: document.getElementById('game-timer').textContent,
+                role: role,
+                skor_kata: playerObj.wordsSolved
+            };
+
+            // Simulasi console log karena tidak ada backend nyata
+            console.log("Mengirim Data:", data);
+
+            // Fetch ke App Script (Gunakan mode no-cors untuk menghindari blokir browser sederhana)
+            // Catatan: Google App Script harus di-deploy sebagai Web App dengan akses "Anyone"
+            fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors', 
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            }).catch(err => console.log("Gagal kirim (mungkin karena URL dummy):", err));
+        }
+
+        // Dummy Sound function
+        function playSound(type) {
+            // Bisa ditambahkan Audio object di sini
+        }
+
+    </script>
+</body>
+</html>
